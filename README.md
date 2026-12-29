@@ -3,6 +3,8 @@
 
 Neoma adalah AI Meeting Intelligence Platform independen (tidak terkait Terai). PWA responsif satu codebase; bukan aplikasi mobile native. Tagline: *Intelligence within conversations.*
 
+![Halaman utama Neoma versi desktop](apps/web/screens/landing-1440.png)
+
 ## Fase 4 · pilot lokal
 
 Pilot satu akun berjalan terpisah dari Demo. Gunakan perangkat pribadi dan audio sintetis. Ini pengujian pengembangan di loopback Windows, belum untuk rapat sensitif atau akses jaringan. Gunakan Python 3.13, uv, Node 24 dan npm 11. Jalankan dua terminal PowerShell dari root proyek.
