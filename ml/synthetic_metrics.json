@@ -1,0 +1,635 @@
+{
+  "dataset": "scripted-id-30, templates, no holdout",
+  "hash": "edc810b4d6e9ff9c3ad97f875274c9c084b4216e95da71c14e472b3df6f44532",
+  "windows": 30,
+  "segmenter": "id-en-1",
+  "utc": "2026-12-29T05:14:04.453316+00:00",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "embedding_seconds": 79.89851629995974,
+  "runs": [
+    {
+      "name": "E00",
+      "seed": 42,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.17166710004676133
+    },
+    {
+      "name": "E00",
+      "seed": 17,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.04173430002992973
+    },
+    {
+      "name": "E00",
+      "seed": 73,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.032775200030300766
+    },
+    {
+      "name": "E00",
+      "seed": 42,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.04258859995752573
+    },
+    {
+      "name": "E00",
+      "seed": 17,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.04133099998580292
+    },
+    {
+      "name": "E00",
+      "seed": 73,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.13839029998052865
+    },
+    {
+      "name": "E00",
+      "seed": 42,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5490749478340149,
+      "seconds": 0.19201929995324463
+    },
+    {
+      "name": "E00",
+      "seed": 17,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.392115980386734,
+      "seconds": 1.4278949000290595
+    },
+    {
+      "name": "E00",
+      "seed": 73,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.12204314023256302,
+      "seconds": 1.0820170000079088
+    },
+    {
+      "name": "E00",
+      "seed": 42,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5562980771064758,
+      "seconds": 0.6614964999607764
+    },
+    {
+      "name": "E00",
+      "seed": 17,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.308353990316391,
+      "seconds": 0.2370130000053905
+    },
+    {
+      "name": "E00",
+      "seed": 73,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5515031814575195,
+      "seconds": 0.22999060002621263
+    },
+    {
+      "name": "E01",
+      "seed": 42,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.08822189999045804
+    },
+    {
+      "name": "E01",
+      "seed": 17,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.06718260003253818
+    },
+    {
+      "name": "E01",
+      "seed": 73,
+      "k": 2,
+      "clusters": 2,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5903221964836121,
+      "seconds": 0.0712311000097543
+    },
+    {
+      "name": "E01",
+      "seed": 42,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.07676770002581179
+    },
+    {
+      "name": "E01",
+      "seed": 17,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.0673090000054799
+    },
+    {
+      "name": "E01",
+      "seed": 73,
+      "k": 3,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.06343769998056814
+    },
+    {
+      "name": "E01",
+      "seed": 42,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.6807123422622681,
+      "seconds": 0.07879510003840551
+    },
+    {
+      "name": "E01",
+      "seed": 17,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.6507299542427063,
+      "seconds": 0.08935409999685362
+    },
+    {
+      "name": "E01",
+      "seed": 73,
+      "k": 5,
+      "clusters": 5,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.5187184810638428,
+      "seconds": 0.09375859994906932
+    },
+    {
+      "name": "E01",
+      "seed": 42,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.67537921667099,
+      "seconds": 0.1271650999551639
+    },
+    {
+      "name": "E01",
+      "seed": 17,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.4813220798969269,
+      "seconds": 0.14522419997956604
+    },
+    {
+      "name": "E01",
+      "seed": 73,
+      "k": 8,
+      "clusters": 8,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.46318238973617554,
+      "seconds": 0.14328660001046956
+    },
+    {
+      "name": "E02",
+      "seed": null,
+      "k": null,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.06266339996363968
+    },
+    {
+      "name": "E03",
+      "seed": 42,
+      "k": null,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 184.75537500000792
+    },
+    {
+      "name": "E03",
+      "seed": 17,
+      "k": null,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.21183849999215454
+    },
+    {
+      "name": "E03",
+      "seed": 73,
+      "k": null,
+      "clusters": 3,
+      "noise": 0,
+      "coverage": 1.0,
+      "silhouette": 0.8837513327598572,
+      "seconds": 0.185010900022462
+    }
+  ],
+  "manifest": {
+    "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+    "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "dimensions": 384,
+    "pooling": "normalized-token-weighted",
+    "reduction": {
+      "n_neighbors": 15,
+      "metric": "cosine",
+      "random_state": 42,
+      "n_jobs": 1,
+      "components": 5,
+      "min_dist": 0.0,
+      "display_components": 2,
+      "display_min_dist": 0.15
+    },
+    "hdbscan": {
+      "min_cluster_size": 5,
+      "min_samples": 2,
+      "prediction_data": true,
+      "metric": "euclidean",
+      "cluster_selection_method": "eom"
+    },
+    "ngram": [
+      1,
+      2
+    ],
+    "stop_hash": "493eec3ba09927385cf7de952390a08d1726b72f38b36475cc047c0cc9ffd8c8",
+    "lock_hash": "1efbf3fbe8a5561829fdd83fed37d770b72099774ecab7735a560f35b9fcdb15",
+    "versions": {
+      "sentence-transformers": "5.7.0",
+      "torch": "2.16.0",
+      "bertopic": "0.17.4",
+      "hdbscan": "0.8.44",
+      "umap-learn": "0.5.12",
+      "scikit-learn": "1.7.2"
+    }
+  },
+  "groups": [
+    {
+      "label": 0,
+      "terms": [
+        "makanan",
+        "alergi menyajikan",
+        "alergi",
+        "catering menandai",
+        "catering",
+        "bahan memicu",
+        "hidangan sesuai",
+        "dapur mengusulkan"
+      ],
+      "representatives": [
+        8,
+        2,
+        1
+      ],
+      "count": 10
+    },
+    {
+      "label": 1,
+      "terms": [
+        "jaringan",
+        "koneksi",
+        "alamat ip",
+        "internet teknisi",
+        "internet",
+        "ip",
+        "alamat",
+        "tidak mendapat"
+      ],
+      "representatives": [
+        21,
+        23,
+        12
+      ],
+      "count": 10
+    },
+    {
+      "label": 2,
+      "terms": [
+        "dana",
+        "alokasi dana",
+        "anggaran",
+        "anggaran proyek",
+        "arus",
+        "arus kas",
+        "bagian",
+        "bagian keuangan"
+      ],
+      "representatives": [
+        10,
+        6,
+        22
+      ],
+      "count": 10
+    }
+  ],
+  "assignments": [
+    {
+      "label": 0,
+      "strength": 1.0,
+      "xy": [
+        -5.135620594024658,
+        -7.004533767700195
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 0.9967608513264352,
+      "xy": [
+        -4.545681476593018,
+        -7.167524814605713
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 1.0,
+      "xy": [
+        -5.328807830810547,
+        -8.024070739746094
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 1.0,
+      "xy": [
+        19.937999725341797,
+        21.383544921875
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 0.9127610354830852,
+      "xy": [
+        20.230968475341797,
+        21.052858352661133
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 0.9375093064586326,
+      "xy": [
+        14.963278770446777,
+        -4.623692989349365
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 1.0,
+      "xy": [
+        14.68641185760498,
+        -4.483389377593994
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 0.8721477321079047,
+      "xy": [
+        -4.611522197723389,
+        -7.723377227783203
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 0.9500828013245094,
+      "xy": [
+        -5.4655680656433105,
+        -6.847651958465576
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 1.0,
+      "xy": [
+        -5.022608757019043,
+        -8.01746654510498
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 0.9642582771122957,
+      "xy": [
+        14.551642417907715,
+        -4.048797130584717
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 1.0,
+      "xy": [
+        19.428178787231445,
+        21.218097686767578
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 0.924256892987598,
+      "xy": [
+        20.25386619567871,
+        20.598180770874023
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 1.0,
+      "xy": [
+        19.75667953491211,
+        20.732717514038086
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 0.9147233898201104,
+      "xy": [
+        -5.627662658691406,
+        -7.2769036293029785
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 0.8893267033320488,
+      "xy": [
+        19.746810913085938,
+        21.5944766998291
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 1.0,
+      "xy": [
+        15.093116760253906,
+        -4.037298202514648
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 0.8748811359134852,
+      "xy": [
+        -4.704207420349121,
+        -6.710939884185791
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 1.0,
+      "xy": [
+        -4.9917497634887695,
+        -7.419769287109375
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 1.0,
+      "xy": [
+        15.455562591552734,
+        -4.48738956451416
+      ]
+    },
+    {
+      "label": 0,
+      "strength": 1.0,
+      "xy": [
+        -5.331186294555664,
+        -7.689408302307129
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 0.8830856185452435,
+      "xy": [
+        19.67357635498047,
+        20.942611694335938
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 1.0,
+      "xy": [
+        15.184118270874023,
+        -3.606985569000244
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 1.0,
+      "xy": [
+        20.478450775146484,
+        21.508304595947266
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 0.9544812782340836,
+      "xy": [
+        14.354546546936035,
+        -4.143955230712891
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 1.0,
+      "xy": [
+        14.982024192810059,
+        -3.696141004562378
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 1.0,
+      "xy": [
+        19.300500869750977,
+        20.61775016784668
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 0.9779388720958636,
+      "xy": [
+        14.476855278015137,
+        -3.6296451091766357
+      ]
+    },
+    {
+      "label": 2,
+      "strength": 0.8635951641077049,
+      "xy": [
+        14.454514503479004,
+        -4.7914323806762695
+      ]
+    },
+    {
+      "label": 1,
+      "strength": 0.7681762299369833,
+      "xy": [
+        20.69219970703125,
+        20.91929054260254
+      ]
+    }
+  ],
+  "state": "ok",
+  "ari_42_vs_17_73": [
+    1.0,
+    1.0
+  ]
+}
