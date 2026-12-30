@@ -40,15 +40,7 @@ export default async function Page({
     ["login", "app", "app/record"].includes(path)
   ) {
     const { default: Pilot } = await import("../../features/capture/pilot");
-    return (
-      <>
-        <header className="wrap row between">
-          <Brand />
-          <small>Pilot lokal</small>
-        </header>
-        <Pilot />
-      </>
-    );
+    return <Pilot />;
   }
   if (
     path === "privacy" ||

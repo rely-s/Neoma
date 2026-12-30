@@ -20,6 +20,8 @@ async def test_server() -> None:
         with cluster(path, 55435) as db:
             if "--topics" in sys.argv:
                 seed_topics(path, db)
+            if "--issues" in sys.argv:
+                seed_issues(path, db)
             await serve(path, db)
 
 
@@ -57,6 +59,102 @@ def seed_topics(path, db):
             ),
             {"mid": mid},
         )
+
+
+def seed_issues(path, db):
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    from jobs import Jobs
+    from main import load, write
+
+    identity = load(path / "identity.json")
+    folder = path / identity["workspace"]
+    folder.mkdir()
+    queue = Jobs(db, folder, identity["workspace"], identity["owner"])
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ml"))
+    from experiment import fixture
+
+    from notes import Item
+
+    examples = fixture()
+    for index in range(3):
+        mid, uid = uuid4(), uuid4()
+        write(
+            folder / f"{mid}.meeting",
+            {"meeting_at": f"2026-0{[1, 3, 4][index]}-01T10:00:00Z"},
+        )
+        write(
+            folder / f"{mid}.consent", {"actor_id": identity["owner"], "attested": True}
+        )
+        write(
+            folder / f"{mid}.receipt",
+            {
+                "upload_id": str(uid),
+                "bytes": 4,
+                "verified": True,
+                "duration_ms": 340000,
+            },
+        )
+        (folder / f"{uid}.audio").write_bytes(b"test")
+        queue.enqueue(mid, datetime.now(UTC))
+        phrase = (
+            "Masalah pembayaran kartu gagal diproses."
+            if index < 2
+            else "Kendala pengiriman paket terlambat."
+        )
+        queue.publish(
+            queue.claim(),
+            {
+                "language": "id",
+                "segments": [
+                    {"start_ms": i * 3000, "end_ms": i * 3000 + 2500, "text": phrase}
+                    for i in range(2)
+                ]
+                + (
+                    [
+                        {
+                            "start_ms": 6000,
+                            "end_ms": 7900,
+                            "text": "Kendala pengiriman paket terlambat.",
+                        }
+                    ]
+                    if index == 0
+                    else []
+                )
+                + [
+                    {
+                        "text": s["text"],
+                        "start_ms": 8000 + i * 32000,
+                        "end_ms": 39000 + i * 32000,
+                    }
+                    for i, s in enumerate(examples[index * 10 : index * 10 + 10])
+                ],
+            },
+        )
+        from sqlalchemy import text
+
+        with db.begin() as con:
+            args, sources = queue.notes.sources(con, mid)
+            args.update(sid=uuid4(), job=uuid4())
+            con.execute(
+                text("""INSERT INTO summaries(workspace_id,actor_id,meeting_id,revision_id,id,job_id,status,provider,provider_model,prompt_version,provider_opt_in,notice_version,selected)
+                VALUES(:w,:a,:m,:r,:sid,:job,'running','local','synthetic','test',false,'test','{}')"""),
+                args,
+            )
+            items = [
+                Item(kind="overview", text=s["text"], evidence_segment_ids=[sid])
+                for sid, s in sources.items()
+            ]
+            if index == 0:
+                items.append(
+                    Item(
+                        kind="action",
+                        text="Periksa pembayaran kartu",
+                        evidence_segment_ids=[next(iter(sources))],
+                    )
+                )
+            queue.notes.store(con, args, items, sources, True)
 
 
 async def serve(path, db):

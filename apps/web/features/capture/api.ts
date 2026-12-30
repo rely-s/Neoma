@@ -70,6 +70,7 @@ export async function send(
       await (
         await request("/consents", "POST", {
           notice_version: d.consent_notice_version,
+          retention_days: d.retention_days,
           source: d.source,
           attested: true,
           attested_at: d.consent_attested_at,
@@ -130,5 +131,5 @@ export async function send(
     !receipt.verified
   )
     throw Error("receipt");
-  await save({ state: "uploaded" });
+  await save({ state: "uploaded", expires_at: receipt.expires_at });
 }

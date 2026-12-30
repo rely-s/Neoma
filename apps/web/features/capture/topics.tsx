@@ -228,9 +228,9 @@ export default function MeetingTopics({
   const source = new Map(segments.map((s) => [s.segment_id, s]));
   return (
     <section className="notes topics" id={"topics-" + revision} tabIndex={-1}>
-      <h4>
+      <h2>
         <Orbit /> Topik rapat
-      </h4>
+      </h2>
       {error ? (
         <div role="alert">
           {error}{" "}
@@ -340,7 +340,7 @@ export default function MeetingTopics({
               {chosen && chosen.label !== -1 && (
                 <p>Kata kunci · {chosen.terms.join(", ")}</p>
               )}
-              <h5>Sumber transkrip</h5>
+              <h3>Sumber transkrip</h3>
               <div
                 className="topicSources"
                 tabIndex={0}

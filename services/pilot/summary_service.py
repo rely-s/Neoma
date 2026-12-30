@@ -1,5 +1,6 @@
 import http.client
 import json
+from collections.abc import Callable
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -230,7 +231,9 @@ class Summaries:
                 ).rowcount
             )
 
-    def routes(self, app: FastAPI, base: str, protected: list):
+    def routes(
+        self, app: FastAPI, base: str, protected: list, invalidate: Callable[[], None]
+    ):
         @app.get(base + "/summary", dependencies=protected)
         def summary(mid: UUID):
             with self.db.connect() as con:
@@ -255,7 +258,9 @@ class Summaries:
                     notes.Item.model_validate(i) for i in row["items"]
                 ]
                 self.store(con, args | {"sid": sid}, items, sources, body.approve)
-                return self.read(con, args)
+                result = self.read(con, args)
+            invalidate()
+            return result
 
         @app.get(base + "/export", dependencies=protected)
         def export(mid: UUID, format: Literal["md", "txt"]):

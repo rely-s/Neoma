@@ -18,6 +18,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from summary_service import Summaries
 from windows_text import MINIMUM, VERSION, windows
+from worker_slot import WorkerSlot
 
 ROOT = Path(__file__).resolve().parents[2] / "ml"
 SCOPE = "workspace_id=:w AND actor_id=:a AND meeting_id=:m AND revision_id=:r"
@@ -71,12 +72,11 @@ def validate(result: dict, n: int) -> None:
 
 
 class TopicService:
-    def __init__(self, notes: Summaries):
+    def __init__(self, notes: Summaries, folder: Path):
         self.notes = notes
         self.db = notes.db
         self.scope = notes.scope
-        self.child = None
-        self.active = None
+        self.worker = WorkerSlot(folder)
 
     def current(self, con: Connection, mid: UUID):
         args, sources = self.notes.sources(con, mid)
@@ -180,14 +180,9 @@ class TopicService:
                 ),
                 self.scope | {"m": mid, "job": jid},
             ).rowcount
-        if changed and self.active == jid:
-            self.stop()
+        if changed:
+            self.worker.stop(mid, jid)
         return bool(changed)
-
-    def stop(self):
-        child = self.child
-        if child and child.poll() is None:
-            child.terminate()
 
     def process(self, job: dict):
         error = "TOPIC_FAILED"
@@ -205,7 +200,9 @@ class TopicService:
                 error = "MODEL_MISSING"
                 raise FileNotFoundError
             payload = json.dumps([s["text"] for s in rows]).encode()
-            with subprocess.Popen(
+            with self.worker.launch(
+                job["m"],
+                job["job"],
                 [str(python), str(ROOT / "discover.py")],
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -231,8 +228,6 @@ class TopicService:
                     }
                 },
             ) as child:
-                self.child = child
-                self.active = job["job"]
                 try:
                     raw, _ = child.communicate(payload, timeout=900)
                 except subprocess.TimeoutExpired:
@@ -240,9 +235,6 @@ class TopicService:
                     child.communicate()
                     error = "TOPIC_TIMEOUT"
                     raise
-                finally:
-                    self.active = None
-                    self.child = None
                 if child.returncode:
                     raise ValueError
             result = json.loads(raw)

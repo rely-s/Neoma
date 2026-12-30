@@ -155,10 +155,10 @@ export default function Notes({ url, auth, revision, segments, jump }: Props) {
     );
   }
   return (
-    <section className="notes">
-      <h4>
+    <section className="notes" id={"notes-" + revision} tabIndex={-1}>
+      <h2>
         <FileText aria-hidden /> Catatan rapat
-      </h4>
+      </h2>
       {error && (
         <div role="alert">
           {error}{" "}
@@ -304,7 +304,9 @@ export default function Notes({ url, auth, revision, segments, jump }: Props) {
           {summary.rejected > 0 && (
             <p>{summary.rejected} butir tanpa bukti valid disisihkan.</p>
           )}
-          <p>Periksa isi catatan dengan kutipan sumber sebelum menyetujui.</p>
+          {summary.review_status !== "approved" && !editing && (
+            <p>Periksa catatan, lalu pilih Setujui catatan.</p>
+          )}
           {(editing ?? summary.items).map((it, i) => (
             <div className="note" key={i}>
               {editing ? (
@@ -449,7 +451,8 @@ export default function Notes({ url, auth, revision, segments, jump }: Props) {
             <>
               <p>
                 Setiap butir perlu teks dan 1–20 sumber. Menyimpan perubahan
-                mengembalikan status ke draf.
+                mengembalikan status ke draf dan menghapus pelacakan tugas dari
+                catatan ini.
               </p>
               <div className="row flex-wrap">
                 <button

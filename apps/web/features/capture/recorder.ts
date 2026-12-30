@@ -8,9 +8,10 @@ export const supported = () =>
 export async function capture(
   db: LocalStore,
   at: string,
+  retention: 30 | 90,
   canvas: HTMLCanvasElement,
   onTick: (ms: number) => void,
-  onFinish: (message: string) => void,
+  onFinish: (id: string, message: string) => void,
 ) {
   const mime = supported();
   if (!mime) throw Error("unsupported");
@@ -23,6 +24,7 @@ export async function capture(
       mime.includes("mp4") ? "m4a" : mime.includes("ogg") ? "ogg" : "webm",
       "record",
       at,
+      retention,
     );
     const id = draft.local_id;
     let elapsed = 0,
@@ -90,7 +92,7 @@ export async function capture(
       await writes;
       try {
         await db.drafts.update(id, {
-          state: failed || !bytes ? "interrupted" : "local_ready",
+          state: failed || !bytes ? "interrupted" : "waiting_network",
           duration_ms: elapsed,
         });
       } catch {
@@ -98,9 +100,10 @@ export async function capture(
       }
       window.removeEventListener("beforeunload", leave);
       onFinish(
+        id,
         failed || !bytes
           ? "Rekaman terputus atau ruang habis. Ekspor bagian yang tersedia dan periksa hasilnya."
-          : "Draf tersimpan di perangkat.",
+          : "",
       );
     };
     if (document.hidden) throw Error("hidden");

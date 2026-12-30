@@ -7,7 +7,14 @@ await app.prepare();
 const server = createServer(app.getRequestHandler());
 try {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  for (const path of ["/", "/login", "/app", "/app/insights", "/app/actions"]) {
+  for (const path of [
+    "/",
+    "/login",
+    "/app",
+    "/app/record",
+    "/app/insights",
+    "/app/actions",
+  ]) {
     const r = await fetch("http://127.0.0.1:" + server.address().port + path);
     assert.equal(r.status, 200);
     const html = await r.text();

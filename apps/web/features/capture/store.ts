@@ -1,13 +1,15 @@
 import Dexie, { type Table } from "dexie";
 export const limit = 104857600;
 export const maxMs = 7200000;
-export const notice = "pilot-2";
+export const notice = "pilot-3";
 export type Draft = {
   local_id: string;
   owner_id: string;
   workspace_id: string;
   source: "record" | "upload";
   consent_notice_version: string;
+  retention_days?: 30 | 90;
+  expires_at?: string;
   consent_attested_at: string;
   state:
     | "recording"
@@ -25,6 +27,7 @@ export type Draft = {
   committed_seq: number;
   bytes: number;
   server_meeting_id?: string;
+  server_deleted?: boolean;
   consent_id?: string;
   upload_id?: string;
   committed_bytes: number;
@@ -43,7 +46,13 @@ export class LocalStore extends Dexie {
       chunks: "[draft_id+seq],draft_id",
     });
   }
-  async create(mime: string, ext: string, source: Draft["source"], at: string) {
+  async create(
+    mime: string,
+    ext: string,
+    source: Draft["source"],
+    at: string,
+    retention_days: 30 | 90,
+  ) {
     const d: Draft = {
       owner_id: this.owner,
       workspace_id: this.workspace,
@@ -51,6 +60,7 @@ export class LocalStore extends Dexie {
       created_at: new Date().toISOString(),
       consent_attested_at: at,
       consent_notice_version: notice,
+      retention_days,
       source,
       mime,
       ext,
@@ -102,7 +112,11 @@ export class LocalStore extends Dexie {
   async recover() {
     await this.drafts.toCollection().modify((d) => {
       if (["recording", "paused"].includes(d.state)) d.state = "interrupted";
-      if (d.state === "uploading") d.state = "retryable_error";
+      if (d.state === "uploading")
+        d.state =
+          d.source === "record" && d.consent_notice_version === notice
+            ? "waiting_network"
+            : "retryable_error";
     });
   }
 }

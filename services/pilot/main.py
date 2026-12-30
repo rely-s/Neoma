@@ -8,10 +8,11 @@ import os
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, BinaryIO, Literal
 from uuid import UUID, uuid4
 
 import jwt
@@ -28,7 +29,9 @@ from fastapi.security import (
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import Engine
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import StreamingResponse
 
+import actions
 from jobs import Jobs
 from postgres import cluster
 
@@ -45,12 +48,13 @@ class Payload(BaseModel):
 
 
 class Consent(Payload):
-    notice_version: Literal["pilot-1", "pilot-2"]
+    notice_version: Literal["pilot-1", "pilot-2", "pilot-3"]
     source: Literal["record", "upload"]
     attested: Literal[True]
     attested_at: datetime
     provider_opt_in: Literal[False]
     research_opt_in: Literal[False]
+    retention_days: Literal[30, 90] | None = None
 
 
 class Meeting(Payload):
@@ -108,8 +112,8 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
     data.mkdir(mode=0o700, exist_ok=True)
     key = Ed25519PrivateKey.generate()
     attempts: list[float] = []
-    lock = asyncio.Lock()
     jobs = Jobs(db, data, workspace, owner) if db is not None else None
+    lock = jobs.upload_lock if jobs else asyncio.Lock()
     app = FastAPI(
         lifespan=jobs.lifespan if jobs else None,
         docs_url=None,
@@ -120,7 +124,7 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[WEB],
-        allow_methods=["GET", "POST", "HEAD", "PATCH"],
+        allow_methods=["GET", "POST", "HEAD", "PATCH", "DELETE"],
         allow_headers=[
             "Authorization",
             "Idempotency-Key",
@@ -173,7 +177,9 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
         }
 
     async def member(
-        wid: UUID, auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())]
+        request: Request,
+        wid: UUID,
+        auth: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())],
     ):
         try:
             claims = jwt.decode(
@@ -193,10 +199,84 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
         ):
             raise HTTPException(404)
 
+        raw = request.path_params.get("mid")
+        if raw and request.method != "DELETE":
+            try:
+                ensure_live(UUID(raw))
+            except ValueError:
+                raise HTTPException(404) from None
+
+    def ensure_live(mid: UUID) -> None:
+        if (data / f"{mid}.deleted").exists():
+            raise HTTPException(404)
+
     protected = [Depends(member)]
 
     if jobs:
+        actions.routes(app, W + "/actions", protected, jobs.db, jobs.scope, data)
+        jobs.evolution.routes(app, W, protected)
+        jobs.recurring.routes(app, W, protected)
         jobs.routes(app, W + "/meetings/{mid}", protected)
+
+        def preview_file():
+            # Keep the temporary file open through the streamed response.
+            with tempfile.TemporaryFile() as file:
+                yield file
+
+        @app.get(W + "/meetings/{mid}/playback", dependencies=protected)
+        def playback(mid: UUID, wav: Annotated[BinaryIO, Depends(preview_file)]):
+            receipt = jobs.verified(mid)
+            path = data / f"{UUID(receipt['upload_id'])}.audio"
+            try:
+                with jobs.preview.launch(
+                    mid,
+                    None,
+                    [
+                        sys.executable,
+                        str(Path(__file__).with_name("playback.py")),
+                        str(path),
+                    ],
+                    stdin=subprocess.DEVNULL,
+                    stdout=wav,
+                    stderr=subprocess.DEVNULL,
+                ) as process:
+                    try:
+                        code = process.wait(timeout=90)
+                    except subprocess.TimeoutExpired:
+                        jobs.preview.stop(mid)
+                        raise
+                ensure_live(mid)
+                if code:
+                    raise HTTPException(415)
+                size = wav.seek(0, os.SEEK_END)
+                wav.seek(0)
+            except (OSError, subprocess.SubprocessError):
+                raise HTTPException(503) from None
+
+            def chunks():
+                with wav:
+                    while not (data / f"{mid}.deleted").exists() and (
+                        part := wav.read(65536)
+                    ):
+                        yield part
+
+            return StreamingResponse(
+                chunks(),
+                media_type="audio/wav",
+                headers={
+                    "Content-Length": str(size),
+                    "X-Content-Type-Options": "nosniff",
+                },
+            )
+
+        @app.delete(W + "/meetings/{mid}", dependencies=protected, status_code=202)
+        async def delete_meeting(mid: UUID):
+            async with lock:
+                try:
+                    request_id = jobs.purge(mid)
+                except OSError:
+                    raise HTTPException(503) from None
+                return {"deletion_request_id": request_id}
 
         @app.get(W + "/meetings", dependencies=protected)
         def library():
@@ -211,9 +291,10 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
                             "id": mid,
                             "meeting_at": meeting["meeting_at"],
                             "duration_ms": receipt["duration_ms"],
+                            "expires_at": receipt.get("expires_at"),
                         }
                     )
-                except (ValueError, HTTPException, KeyError):
+                except (ValueError, HTTPException, KeyError, FileNotFoundError):
                     continue
             return {
                 "items": sorted(items, key=lambda row: row["meeting_at"], reverse=True),
@@ -222,8 +303,9 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
 
     @app.post(W + "/consents", dependencies=protected)
     async def consent(body: Consent, idempotency_key: Annotated[UUID, Header()]):
+        ensure_live(idempotency_key)
         path = data / f"{idempotency_key}.consent"
-        obj = body.model_dump(mode="json") | {"actor_id": owner}
+        obj = body.model_dump(mode="json", exclude_none=True) | {"actor_id": owner}
         if path.exists() and load(path) != obj:
             raise HTTPException(409)
         write(path, obj)
@@ -316,6 +398,7 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
             path, size, n = session(mid, uid)
             if n != size:
                 raise HTTPException(409)
+            consent = load(data / f"{mid}.consent")
             receipt = data / f"{mid}.receipt"
             if not receipt.exists():
                 try:
@@ -334,6 +417,7 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
                     duration = int(result.stdout)
                 except (subprocess.SubprocessError, ValueError):
                     raise HTTPException(415) from None
+                days = consent.get("retention_days")
                 write(
                     receipt,
                     {
@@ -341,12 +425,12 @@ def create_app(folder: Path, db: Engine | None = None) -> FastAPI:
                         "bytes": size,
                         "duration_ms": duration,
                         "verified": True,
+                        "expires_at": (
+                            datetime.now(UTC) + timedelta(days=days)
+                        ).isoformat()
+                        if days
+                        else None,
                     },
-                )
-            consent = load(data / f"{mid}.consent")
-            if jobs and consent["notice_version"] == "pilot-2":
-                await asyncio.to_thread(
-                    jobs.enqueue, mid, datetime.fromisoformat(consent["attested_at"])
                 )
             return load(receipt)
 

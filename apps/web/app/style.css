@@ -727,17 +727,39 @@ td [aria-pressed="true"] {
   margin: 36px auto;
   padding-bottom: calc(50px + env(safe-area-inset-bottom));
 }
-.pilot h1 {
-  margin: 22px 0;
+.pilot .session-line .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
-.pilot .panel {
-  width: 100% !important;
-  padding: clamp(14px, 4vw, 32px);
+.pilot .asr > details {
+  border-top: 1px solid var(--control-border);
 }
-.pilot article {
-  border-top: 1px solid var(--border);
-  padding: 24px 0;
+.pilot .asr-language {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pilot .asr-language select {min-height:44px;padding:6px;border:1px solid var(--control-border);border-radius:6px;}
+.pilot .recording-actions > section {
+  flex: 1 0 100%;
+  min-width: 0;
 }
+.pilot .recording-actions audio {
+  max-width: 100%;
+}
+.pilot summary {
+  cursor: pointer;
+  padding: 12px 0;
+}
+.pilot .trend {border-top:1px solid var(--border);padding:16px 0;overflow-wrap:anywhere}
+.pilot .trend meter {width:100%;height:16px}
+.pilot .task-fields {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  border: 1px solid var(--border);
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.pilot .task-fields label {display:grid;gap:6px;min-width:0}
+.pilot .task-fields select {max-width:100%;min-height:44px}
 .pilot canvas {
   width: 100%;
   margin-bottom: 18px;
@@ -756,7 +778,7 @@ td [aria-pressed="true"] {
   margin-top: 30px;
   padding: 22px 0;
 }
-.notes h4 {
+.notes h2 {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -857,3 +879,67 @@ td [aria-pressed="true"] {
   margin-top: 12px;
   min-height: 44px;
 }
+
+.live [hidden] {display:none!important}
+.live aside nav button {justify-content:flex-start;padding:0 12px;gap:14px;border-radius:7px}
+.live aside nav button:hover {background:var(--brand-apricot)}
+.live main {display:block;min-width:0}
+.live .pilot article {padding:0;border-color:var(--control-border)}
+.live .pilot article:has(.recording-actions), .live .pilot article:has(.live-player){border:0}
+.live .pilot h2 {margin:24px 0 12px}
+.live .pilot .panel {margin:20px auto;max-width:650px}
+.live .pilot details {border-top:1px solid var(--control-border);margin-top:18px}
+.live .pilot summary {font-weight:700}
+.live .session-line {gap:16px}
+.live .meeting-line {width:100%;justify-content:space-between;min-height:66px;padding:12px 6px}
+.live .meeting-line:hover {background:var(--brand-apricot)}
+.live .back-link {color:var(--muted-foreground);margin-right:16px}
+.live-player {width:100%;display:flex;align-items:center;gap:15px;margin:8px 0}
+.live-play {width:44px;flex:none;border-radius:50%;background:var(--primary)}
+.live-wave {position:relative;flex:1;min-width:0;height:44px}
+.live-wave svg,.pilot .live-wave input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:1}
+.pilot .live-wave input {opacity:0;cursor:pointer}
+.live-wave:focus-within {outline:2px solid var(--focus)}
+.live .asr {border-top:1px solid var(--control-border);margin-top:12px;width:100%}
+.live-review {min-width:0}
+.live-review > * {min-width:0}
+.live .sub-menu {display:flex;gap:18px;border-bottom:1px solid var(--control-border);margin-bottom:16px}
+.live .sub-menu button {border-bottom:3px solid transparent;color:var(--muted-foreground)}
+.live .sub-menu button[aria-pressed=true] {border-color:var(--focus);color:var(--foreground)}
+.live-text h2 {font-size:21px;font-weight:700;margin-bottom:10px}
+.live-text p {padding:12px;line-height:1.8}
+.live-text input {width:100%;margin-bottom:8px}
+.live-review .notes {margin:0;border:0;padding:0}
+.live-review .notes h2 {margin:0 0 12px;font:700 17px var(--font-body)}
+.live-review:not([data-view="Topik"]) .live-topics,.live-review[data-view="Topik"] .live-summary {display:none}
+@media(min-width:1100px){
+.live-review {display:grid;grid-template-columns:minmax(0,55fr) minmax(0,45fr);gap:0 36px;grid-template-rows:auto 1fr}
+.live-text {grid-column:1;grid-row:1/3}
+.live-review .sub-menu button:nth-child(2){display:none}
+}
+@media(max-width:1099px){
+.live-review:not([data-view="Transkrip"]) .live-text,.live-review[data-view="Transkrip"] .live-summary{display:none}
+}
+@media(max-width:900px){
+.live aside nav button {flex-direction:column;justify-content:center;padding:6px 0;gap:4px;font-size:11px}
+.live aside nav button:nth-child(4),.live aside nav button:nth-child(6){display:none}
+.live aside nav {border-top:1px solid var(--control-border)}
+.live .pilot h1 {font-size:36px}
+.live .pilot .row {gap:9px}
+.live-player {gap:10px}
+}
+
+.live .pilot article:has(.live-player) > p[role=status],
+.live .asr > p[role=status] {font:12px/1.55 var(--font-mono);padding:4px 0 8px;color:var(--muted-foreground)}
+.live .pilot article > h1 {margin:6px 0}
+.live .pilot .asr {padding-top:10px;margin-top:0}
+.live .pilot .live-text h2 {margin:0 0 10px}
+.live .pilot .live-review .notes h2 {margin:0 0 10px}
+.live .note:not(:has(fieldset)) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:none;border:0;padding:0;margin:8px 0}
+.live .note:not(:has(fieldset)) > p {grid-column:1/-1;margin:0 0 8px}
+.live .note:not(:has(fieldset)) > .row {grid-column:2;grid-row:1;justify-content:end;max-width:115px}
+.live .sourceTime {min-height:32px;padding:0 7px;font-size:12px}
+.live .notes > small[role=status] {display:block;padding:2px 0}
+.live .pilot .recording-actions {gap:10px}
+.live .pilot .live-player {margin:6px 0}
+.live .pilot .asr > p[role=status] {margin:0 0 10px}

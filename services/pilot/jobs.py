@@ -4,8 +4,9 @@ import logging
 import subprocess
 import sys
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -16,28 +17,80 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from model import MODEL, REVISION
 from notes import Generate
+from recurring import Evolution, Recurring
 from summary_service import Summaries
 from topics import Discover, TopicService
+from worker_slot import WorkerSlot
 
 
 class Analysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stages: list[Literal["transcribe"]]
-    notice_version: Literal["pilot-2"]
+    language: Literal["auto", "id", "en"] = "auto"
+    notice_version: Literal["pilot-2", "pilot-3"]
     attested: Literal[True]
     attested_at: datetime
 
 
 class Jobs:
     def __init__(self, db: Engine, folder: Path, workspace: str, owner: str):
+        self.lifecycle = Lock()
         self.db = db
         self.folder = folder
         self.scope = {"w": workspace, "a": owner}
+        self.evolution = Evolution(db, self.scope, folder)
+        self.recurring = Recurring(db, self.scope, folder)
         self.notes = Summaries(db, self.scope)
-        self.topics = TopicService(self.notes)
-        self.child: subprocess.Popen | None = None
+        self.topics = TopicService(self.notes, folder)
+        self.preview = WorkerSlot(folder)
+        self.worker = WorkerSlot(folder)
+        self.upload_lock = asyncio.Lock()
+
+    def purge(self, mid: UUID) -> str:
+        with self.lifecycle:
+            marker = self.folder / f"{mid}.deleted"
+            if not marker.exists():
+                consent = self.folder / f"{mid}.consent"
+                if (
+                    not consent.exists()
+                    or json.loads(consent.read_text())["actor_id"] != self.scope["a"]
+                ):
+                    raise HTTPException(404)
+                tmp = marker.with_suffix(".pending")
+                tmp.write_text(str(uuid4()))
+                tmp.replace(marker)
+            self.evolution.invalidate(mid)
+            self.recurring.invalidate(mid)
+            self.preview.stop(mid)
+            self.worker.stop(mid)
+            self.topics.worker.stop(mid)
+            with self.db.begin() as con:
+                con.execute(
+                    text(
+                        "DELETE FROM issue_reviews WHERE workspace_id=:w AND actor_id=:a AND :m=ANY(meeting_ids)"
+                    ),
+                    self.scope | {"m": mid},
+                )
+                con.execute(
+                    text(
+                        "DELETE FROM asr_jobs WHERE workspace_id=:w AND actor_id=:a AND meeting_id=:m"
+                    ),
+                    self.scope | {"m": mid},
+                )
+            for ext in ("session", "receipt"):
+                path = self.folder / f"{mid}.{ext}"
+                if path.exists():
+                    uid = UUID(json.loads(path.read_text(encoding="utf8"))["upload_id"])
+                    (self.folder / f"{uid}.audio").unlink(missing_ok=True)
+                    path.unlink()
+            for ext in ("meeting", "consent", "tmp"):
+                (self.folder / f"{mid}.{ext}").unlink(missing_ok=True)
+            return marker.read_text()
 
     def verified(self, mid: UUID) -> dict:
+        if (self.folder / f"{mid}.deleted").exists():
+            raise HTTPException(404)
+
         def read(ext: str) -> dict:
             path = self.folder / f"{mid}.{ext}"
             if not path.is_file():
@@ -55,20 +108,26 @@ class Jobs:
             and audio.stat().st_size == receipt["bytes"]
         ):
             raise HTTPException(404)
-        return receipt
+        return receipt | {"manual": consent.get("notice_version") == "pilot-3"}
 
-    def enqueue(self, mid: UUID, at: datetime) -> None:
-        r = self.verified(mid)
-        with self.db.begin() as con:
+    def enqueue(
+        self, mid: UUID, at: datetime, version: str = "pilot-2", language: str = "auto"
+    ) -> None:
+        with self.lifecycle, self.db.begin() as con:
+            r = self.verified(mid)
+            if (version == "pilot-3") != r["manual"]:
+                raise HTTPException(409)
             con.execute(
-                text("""INSERT INTO asr_jobs(workspace_id,actor_id,meeting_id,upload_id,duration_ms,job_id,consent_version,attested_at)
-                VALUES(:w,:a,:m,:u,:duration_ms,:job,'pilot-2',:at)
+                text("""INSERT INTO asr_jobs(workspace_id,actor_id,meeting_id,upload_id,duration_ms,job_id,consent_version,attested_at,requested_language)
+                VALUES(:w,:a,:m,:u,:duration_ms,:job,:version,:at,:language)
                 ON CONFLICT(workspace_id,meeting_id) DO NOTHING"""),
                 self.scope
                 | {
                     "m": mid,
                     "job": uuid4(),
                     "at": at,
+                    "version": version,
+                    "language": language,
                     "u": r["upload_id"],
                     "duration_ms": r["duration_ms"],
                 },
@@ -88,7 +147,7 @@ class Jobs:
                 WHERE job_id=(SELECT job_id FROM asr_jobs WHERE workspace_id=:w AND actor_id=:a
                 AND (status='pending' OR (status='running' AND lease_until<now() AND attempts<3))
                 ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
-                RETURNING meeting_id as m,upload_id as u,generation as g,duration_ms"""),
+                RETURNING meeting_id as m,upload_id as u,generation as g,duration_ms,requested_language"""),
                     self.scope,
                 )
                 .mappings()
@@ -99,8 +158,8 @@ class Jobs:
     def publish(self, job: dict, result: dict | None, error: str | None = None) -> None:
         args = job | {
             "rev": uuid4(),
-            "model": MODEL,
-            "version": REVISION,
+            "model": (result or {}).get("model", MODEL),
+            "version": (result or {}).get("model_revision", REVISION),
             "error": error,
             "state": "failed" if error else "succeeded",
         }
@@ -133,26 +192,26 @@ class Jobs:
             r = self.verified(job["m"])
             if UUID(r["upload_id"]) != job["u"]:
                 raise HTTPException(404)
-            with subprocess.Popen(
+            with self.worker.launch(
+                job["m"],
+                None,
                 [
                     sys.executable,
                     str(Path(__file__).with_name("asr.py")),
                     str(self.folder / f"{job['u']}.audio"),
                     str(job["duration_ms"]),
+                    job["requested_language"],
                 ],
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
             ) as child:
-                self.child = child
                 try:
                     raw, _ = child.communicate(timeout=1800)
                 except subprocess.TimeoutExpired:
                     child.kill()
                     child.communicate()
                     raise
-                finally:
-                    self.child = None
                 if child.returncode:
                     raise RuntimeError
             self.verified(job["m"])
@@ -186,8 +245,33 @@ class Jobs:
                 logging.getLogger(__name__).warning("ASR_QUEUE_UNAVAILABLE")
             await asyncio.sleep(1)
 
+    def expire(self, now: datetime) -> None:
+        for path in self.folder.glob("*.receipt"):
+            try:
+                deadline = json.loads(path.read_text(encoding="utf8")).get("expires_at")
+                if deadline and datetime.fromisoformat(deadline) <= now:
+                    self.purge(UUID(path.stem))
+            except (
+                ValueError,
+                TypeError,
+                KeyError,
+                HTTPException,
+                SQLAlchemyError,
+                OSError,
+            ):
+                logging.getLogger(__name__).warning("RETENTION_RETRY")
+
+    async def retention(self) -> None:
+        while True:
+            await asyncio.sleep(3600)
+            async with self.upload_lock:
+                await asyncio.to_thread(self.expire, datetime.now(UTC))
+
     @asynccontextmanager
     async def lifespan(self, app: FastAPI):
+        for marker in self.folder.glob("*.deleted"):
+            self.purge(UUID(marker.stem))
+        self.expire(datetime.now(UTC))
         # Only one API owns this dedicated pg_ctl cluster.
         with self.db.begin() as con:
             con.execute(
@@ -198,6 +282,7 @@ class Jobs:
             )
             self.notes.recover(con)
             self.topics.recover(con)
+        cleanup = asyncio.create_task(self.retention())
         task = asyncio.create_task(self.run())
         fit = asyncio.create_task(self.topics.run())
         try:
@@ -205,14 +290,20 @@ class Jobs:
         finally:
             task.cancel()
             fit.cancel()
-            self.topics.stop()
-            child = self.child
-            if child and child.poll() is None:
-                child.terminate()
-            await asyncio.gather(task, fit, return_exceptions=True)
+            cleanup.cancel()
+            self.evolution.worker.stop()
+            self.recurring.worker.stop()
+            self.topics.worker.stop()
+            self.preview.stop()
+            self.worker.stop()
+            await asyncio.gather(task, fit, cleanup, return_exceptions=True)
 
     def routes(self, app: FastAPI, base: str, protected: list) -> None:
-        self.notes.routes(app, base, protected)
+        def invalidate():
+            self.evolution.invalidate()
+            self.recurring.invalidate()
+
+        self.notes.routes(app, base, protected, invalidate)
         self.topics.routes(app, base, protected)
 
         @app.post(base + "/analysis", dependencies=protected, status_code=202)
@@ -225,7 +316,7 @@ class Jobs:
                 return self.notes.begin(mid, body, tasks)
             if body.stages != ["transcribe"] or not body.attested_at.tzinfo:
                 raise HTTPException(422)
-            self.enqueue(mid, body.attested_at)
+            self.enqueue(mid, body.attested_at, body.notice_version, body.language)
             return status(mid)
 
         @app.get(base + "/jobs", dependencies=protected)
@@ -241,8 +332,12 @@ class Jobs:
                     .first()
                 )
                 if not row:
-                    self.verified(mid)
-                    return {"meeting_status": "draft", "stages": []}
+                    receipt = self.verified(mid)
+                    return {
+                        "meeting_status": "draft",
+                        "stages": [],
+                        "manual": receipt["manual"],
+                    }
                 extra = (
                     self.notes.stage(con, mid) + self.topics.stage(con, mid)
                     if row["status"] == "succeeded"

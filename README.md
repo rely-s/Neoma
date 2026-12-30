@@ -1,9 +1,97 @@
 # Neoma — Project Blueprint
-**Version:** 1.0 | **Status:** pilot lokal Fase 4 | **Tanggal:** 29 Desember 2026
+**Version:** 1.0 | **Status:** evaluasi lokal Fase 7 | **Tanggal:** 30 Desember 2026
 
 Neoma adalah AI Meeting Intelligence Platform independen (tidak terkait Terai). PWA responsif satu codebase; bukan aplikasi mobile native. Tagline: *Intelligence within conversations.*
 
 ![Halaman utama Neoma versi desktop](apps/web/screens/landing-1440.png)
+
+## Fase 7 — Evaluasi lokal
+
+**Analisis lintas rapat.** [Hasil MiniLM](ml/pilot_issue_metrics.json) mencakup 20 kutipan sintetis dalam empat rapat. Dari 150 pasangan lintas rapat, 11 pasangan diberi label masalah yang sama dalam [naskah uji](services/pilot/evaluate_issues.py). Pada ambang 0,75 dengan complete linkage, sistem menemukan 7 pasangan benar, tanpa pasangan keliru, dan melewatkan 4 pasangan. Presisi 100%, recall 63,6% dan F1 77,8% hanya berlaku untuk contoh ini. Tiga pasangan terlewat karena filter awal melewatkan ungkapan seperti “tidak berfungsi”. Satu pasangan tentang reservasi ruang lolos filter tetapi tidak tergabung. Penilaian dilakukan sebelum penggabungan manual.
+
+**Transkripsi.** [Empat naskah](services/pilot/evaluate_pilot.py) menggunakan satu suara sintetis eSpeak Indonesia. Dua naskah memuat istilah Inggris. Setiap audio diuji dalam kondisi jernih dan dengan derau putih 15 dB. Otomatis dan Indonesia mendapat audio yang sama. WER menghitung sisipan, penghapusan dan penggantian per kata referensi. CER memakai karakter tanpa spasi. Keduanya mengabaikan kapitalisasi dan tanda baca. Laporan juga memuat median WER per klip, versi model dan waktu proses termasuk pemuatan model. Waktu dipengaruhi beban komputer. Tidak ada panggilan API berbayar.
+
+[Hasil Whisper Small](ml/pilot_asr_metrics.json) untuk dua klip per kondisi. WER lebih rendah berarti lebih sedikit kesalahan. Sisipan kata dapat membuat WER melebihi 100%.
+
+| Kondisi | WER Otomatis | WER Indonesia |
+|---|---:|---:|
+| Indonesia jernih | 92,86% | 25,00% |
+| Indonesia berderau | 75,00% | 35,71% |
+| Campuran jernih | 88,46% | 38,46% |
+| Campuran berderau | 119,23% | 50,00% |
+
+Untuk 60,128 detik audio, Otomatis membutuhkan 520,319 detik dan Indonesia 99,892 detik pada CPU satu utas dengan int8. Pengujian lain berjalan bersamaan. Gunakan hasil ini sebagai acuan lokal saja.
+
+Jalankan dari root di PowerShell setelah lingkungan pilot, lingkungan ML, model Small, MiniLM dan cache uv untuk espeakng-loader tersedia. Pengujian menulis ulang laporan di ml dan menghapus audio sementara setelah selesai.
+
+```powershell
+Push-Location services/pilot
+$env:UV_CACHE_DIR=(Resolve-Path ../../ml/.cache).Path
+uv run --offline --locked --with espeakng-loader==0.2.4 python evaluate_pilot.py
+.venv/Scripts/python.exe evaluate_issues.py
+Pop-Location
+```
+
+**Sebelum rilis.** Uji dengan penutur yang memberikan izin, termasuk percakapan alami dan campuran bahasa. Bandingkan transkrip dengan referensi yang diperiksa manusia dan tinjau pasangan masalah secara independen. Uji di Android dan iOS fisik dengan alur rekam, berhenti, simpan, putar ulang, transkrip, lalu periksa kutipan. Ulangi saat koneksi terputus dan kembali. Hasil sintetis dan emulasi layar belum cukup untuk menyatakan pilot siap dirilis.
+
+## Bahasa transkrip dan penggabungan masalah
+
+Pilih **Rekam** lalu **Rekam rapat**. Setelah menekan **Berhenti**, detail rapat terbuka. Tunggu konfirmasi penyimpanan, pilih bahasa lalu tekan **Transkrip**. Buka rekaman sebelumnya dari **Rapat**. Judul berdasarkan waktu rekaman.
+
+Di desktop, transkrip tampil di sebelah ringkasan atau topik. Di layar sempit, pilih **Ringkasan**, **Transkrip** atau **Topik**. Tekan waktu sumber untuk membuka kutipan. Pemutar menampilkan gelombang saat audio berhasil didekode. Pratinjau memakai audio perangkat saat membuka rapat. Audio khusus server dimuat saat menekan Putar. Untuk membatasi memori, klip di atas 10 menit atau 20 MB dan format yang gagal didekode memakai garis progres.
+
+Menu samping desktop berubah menjadi navigasi bawah di ponsel. **Insight** memuat perbandingan masalah lintas rapat serta akses ke **Topik** dan **Tugas**. Setelah menyetujui catatan dari minimal tiga rapat, pilih **Insight**, buka **Masalah berulang lintas rapat** lalu tekan **Analisis lintas rapat**. **Akun** memuat pengaturan penyimpanan dan tombol keluar. Perpindahan tampilan dalam pilot berlangsung di halaman yang sama. Setelah memuat ulang, masuk kembali lalu buka **Rapat**.
+
+Dari services/pilot, mulai ulang API setelah pembaruan untuk menerapkan migrasi 007 dan 008. Di **Rapat**, pilih **Bahasa** sebelum **Transkrip**. Pilih **Indonesia** untuk rapat berbahasa Indonesia, **Inggris** untuk bahasa Inggris atau biarkan **Otomatis** untuk deteksi Whisper. Pilihan tersimpan dalam antrean dan tetap dipakai saat mencoba ulang. Transkrip lama tidak ditimpa.
+
+Untuk memasang model tambahan di komputer baru, jalankan `uv run --locked python small_model.py` dari services/pilot. Unduhan sekitar 486 MB disimpan di ml/.cache dan diperiksa terhadap revisi dan checksum tetap. Whisper Small dipakai untuk transkripsi baru jika tersedia. Tanpa instalasi tambahan, pilot tetap menggunakan Base. Small memerlukan lebih banyak sumber daya. Audio tidak dikirim ke penyedia model.
+
+Pada **Masalah berulang lintas rapat**, baca kutipan dan centang dua atau lebih kandidat yang memang membahas masalah yang sama. Klik **Gabungkan**. Pengelompokan manual mempertahankan semua kutipan dan menghitung rapat unik. Status gabungan dimulai dari **Belum ditentukan**. Pilih **Pisahkan gabungan** untuk mengembalikan status masing-masing. Analisis ulang hanya memulihkan gabungan jika semua kelompok bukti asal tetap sama. Penghapusan salah satu rapat sumber membatalkan gabungan terkait.
+
+### Pemeriksaan sintetis
+
+Dari services/pilot jalankan `uv run --locked --with espeakng-loader==0.2.4 python benchmark_id.py` dengan kedua model tersedia. Satu sampel eSpeak berbahasa Indonesia (32 kata) menghasilkan WER 100% untuk Base otomatis (tidak ada teks), 59,4% untuk Small otomatis dan 25% untuk Small dengan bahasa Indonesia dipilih. Uji ini membandingkan konfigurasi, termasuk beam 3 pada Base dan beam 5 pada Small. Angka ini tidak mengukur kinerja di rapat sungguhan. Gunakan `node pilot-check.mjs --issues --merge-only` dari apps/web untuk menguji penggabungan dan pemisahan dengan akun sementara.
+
+## Rekam, simpan, lalu pilih Transkrip
+
+Mulai ulang API dengan `uv run --locked python main.py` dari services/pilot untuk menerapkan migrasi 004 sampai 006, lalu muat ulang halaman rekaman di port 3011. Jangan menutup halaman saat merekam.
+
+1. Pilih **Rekam rapat**, atur masa simpan dan pastikan peserta menyetujui penyimpanan dan transkripsi lokal bila diminta.
+2. Pilih **Berhenti**. Audio disimpan di browser lalu dikirim otomatis ke server lokal. Jika offline, tetap di halaman atau masuk kembali saat tersambung. Jika gagal, pilih **Coba simpan lagi** atau **Lanjut unggahan**. Berkas impor tetap memerlukan unggahan manual.
+3. Di **Rapat**, pilih **Putar** untuk mendengarkan salinan perangkat. Jika pemutar browser gagal, Neoma mencoba salinan WAV sementara dari server lokal setelah memeriksa akses. Rekaman asli tidak berubah. Di arsip server, buka rapat lalu pilih **Putar**. Setelah selesai, klik **Putar ulang**. **Opsi lainnya** berisi detail penyimpanan, ekspor dan penghapusan. Tunggu konfirmasi penyimpanan kedua salinan.
+4. Pilih **Transkrip** untuk memulai Faster Whisper. Rekaman lama tanpa izin versi baru meminta konfirmasi. Hasil yang sudah ada tetap dapat dibuka. Catatan dan analisis topik muncul di bawah transkrip jika ada ucapan.
+
+## Fase 6 - Tugas dan tren
+
+- Tandai butir sebagai **Tugas** saat menyunting catatan. Setelah catatan disetujui, buka **Tindak lanjut rapat** untuk meninjau bukti, mengisi penanggung jawab dan tenggat opsional, serta menetapkan status secara manual. Menyunting ulang catatan mengembalikannya ke draf dan menghapus pelacakan tugas terkait.
+- Di **Perkembangan topik**, pilih **Analisis tren topik**. Satu proses BERTopic dan HDBSCAN memakai kutipan yang disetujui dari minimal tiga rapat, 15 sampai 500 potongan. Persentase bulanan memakai durasi kutipan yang masuk analisis termasuk derau, dengan jeda antarsegmen dan waktu tumpang tindih dikeluarkan. Bulan tanpa data ditandai kosong. Label kelompok hanya berlaku dalam satu analisis. Durasi ini tidak mewakili seluruh isi rapat atau tingkat kepentingan.
+- Bagian kemiripan menampilkan hingga tiga pasangan kutipan dari rapat berbeda. Jalankan `.venv/Scripts/python.exe calibrate_issues.py` dari ml untuk mengulang uji sintetis 10 pasangan. Ambang 0,75 memberi 5 positif benar, 1 positif keliru dan 0 negatif keliru. Ambang 0,70 memberi 3 positif keliru. Contoh pembayaran menghasilkan 0,8713. Hasil ini hanya untuk uji kalimat sintetis, tanpa validasi independen atau transkripsi audio.
+
+## Fase 6 - Masalah berulang lintas rapat
+
+Mulai ulang API pilot untuk menerapkan migrasi `004_issues`. Gunakan lingkungan ML yang sama dengan Fase 4. Di [halaman rekaman](http://127.0.0.1:3011/app/record), periksa kutipan dan setujui catatan pada sedikitnya tiga rapat. Buka **Masalah berulang lintas rapat** dan pilih **Analisis lintas rapat**. Hanya kutipan yang menjadi bukti catatan disetujui dalam ruang kerja ini yang diproses. Draf dan rapat tanpa catatan disetujui tidak dihitung.
+
+Server mencari kata penanda masalah dalam bahasa Indonesia atau Inggris. Model MiniLM lokal mengubah kutipan menjadi vektor. Pengelompokan hierarkis memakai complete linkage dan ambang jarak kosinus 0,25. Usulan harus didukung sedikitnya dua rapat berbeda. Pembahasan berulang dalam satu rapat hanya menambah bukti. Kemiripan teks tidak membuktikan bahwa masalahnya sama atau masih berlangsung. Kata yang ambigu dan masalah tanpa kata penanda dapat menghasilkan kesalahan. Ambang ini belum dikalibrasi pada rapat nyata.
+
+Periksa tanggal, waktu, dan isi kutipan sebelum memilih **Terbuka**, **Selesai**, atau **Masalah berbeda**. Status awal selalu **Belum ditentukan**. Keputusan manual tersimpan di PostgreSQL untuk kumpulan bukti yang sama. Hasil analisis terakhir hanya ada di memori API. Jalankan ulang setelah memulai ulang server atau menyunting catatan. Penghapusan rapat membatalkan hasil terkait dan menghapus keputusan yang merujuk rapat tersebut.
+
+Batas pilot adalah 500 kutipan masalah per analisis. Pemrosesan menggunakan komputer lokal tanpa Gemini. Untuk pengujian, jalankan `node pilot-check.mjs --issues` dari apps/web dengan web pilot aktif. Pengujian memakai tiga rapat sintetis di akun sementara. Dari services/pilot gunakan `uv run --locked python -m unittest`, `uv run --locked python recovery_check.py` dan `uv run --locked python queue_check.py`.
+
+## Fase 5 - Masa simpan dan penghapusan rapat di pilot lokal
+
+Mulai ulang API dan muat ulang halaman rekaman setelah pembaruan. Pilih **90 hari** (bawaan) atau **30 hari** sebelum memberi izin. Masa simpan dimulai saat server memverifikasi unggahan. Jadwal hapus muncul di draf dan arsip. Server memeriksa jadwal saat dinyalakan dan setiap jam selama aktif. Jika server mati, pembersihan menunggu hingga server dinyalakan kembali. Rekaman dan draf lama tanpa jadwal, unggahan parsial, draf browser dan ekspor tidak dihapus otomatis.
+
+Di halaman rekaman, pilih **Hapus dari server** pada unggahan selesai atau buka rapat di **Arsip server lokal**. Periksa rapat yang dipilih sebelum menyetujui penghapusan permanen. Tombol **Hapus lokal** hanya membersihkan draf perangkat. File ekspor tetap perlu dihapus terpisah.
+
+API menghapus audio, metadata, persetujuan, pekerjaan dan hasil analisis dari penyimpanan aktif. Penanda ID penghapusan tetap ada untuk mencegah pengiriman ulang. Jika konfirmasi gagal, coba lagi. Saat API dimulai ulang, server mengulangi pembersihan berdasarkan penanda. Server menghentikan proses transkripsi dan analisis topik lokal untuk rapat itu. Penghapusan tidak mencakup cadangan atau data yang telah dikirim ke penyedia eksternal. Simulasi pemulihan mengharuskan penanda penghapusan terbaru tetap tersedia.
+
+### Uji pemulihan dan isolasi akun
+
+Dari `services/pilot`, jalankan `uv run --locked python recovery_check.py` dengan PostgreSQL 18, `pg_dump` dan `pg_restore` di PATH. Kosongkan port lokal 55437 dan 55438 sebelum pengujian. Skrip memakai dua profil sintetis dan server API sementara di port acak. Kedua profil berbagi satu database uji dan memiliki rapat dengan ID yang sama.
+
+Uji T01 memeriksa pembatasan token, akses arsip, detail, unggahan, transkrip, analisis, ekspor dan perubahan lintas ruang kerja. Uji T26 memulihkan data SQL dan file sintetis terenkripsi ke cluster baru dengan skema hasil migrasi. Penanda penghapusan yang lebih baru disimpan terpisah dan diterapkan sebelum API menerima permintaan. Kunci hanya ada di memori selama pengujian.
+
+Skrip ini hanya untuk pengujian. Pilot tetap satu akun per instalasi. Simulasi tidak mencadangkan rapat pribadi, tidak mengatur rotasi kunci atau jadwal cadangan, dan tidak menjamin pemulihan jika penanda terbaru hilang.
 
 ## Fase 4 · pilot lokal
 
@@ -28,7 +116,7 @@ Satu set catatan per revisi. Pilih mode sejak awal karena catatan yang berhasil 
 Pasang PostgreSQL 18 dengan `initdb` dan `pg_ctl` di PATH. Server membuat cluster privat terpisah pada 127.0.0.1 port 55434 di `~/.neoma-local-pilot/postgres`. Jangan bagikan direktori pilot, termasuk pg.password. Hentikan API lama dengan Ctrl+C setelah pekerjaan aktif selesai sebelum menjalankan versi baru. Sandi pilot lama tetap berlaku. Muat ulang halaman dan masuk kembali.
 
 - Jalankan model.py sekali untuk mengunduh model publik Systran/faster-whisper-base pada revisi yang dipatok di [model.py](services/pilot/model.py). Worker hanya membaca model lokal. Tidak ada unggahan audio ke luar komputer.
-- Setelah persetujuan versi pilot-2 dan unggahan terverifikasi, [antrean PostgreSQL](services/pilot/jobs.py) menjalankan satu proses Faster Whisper CPU int8. Audio diubah menjadi mono 16 kHz. Pengenalan bahasa otomatis dan VAD aktif. Proses dibatasi 30 menit per pekerjaan. Pembatalan mencegah publikasi hasil, komputasi yang sudah berjalan bisa tetap berlangsung.
+- Setelah pengguna memulai transkripsi secara manual, [antrean PostgreSQL](services/pilot/jobs.py) menjalankan satu proses Faster Whisper CPU int8. Audio diubah menjadi mono 16 kHz. Pengenalan bahasa otomatis dan VAD aktif. Proses dibatasi 30 menit per pekerjaan. Pembatalan mencegah publikasi hasil, komputasi yang sudah berjalan bisa tetap berlangsung.
 - Untuk rekaman versi sebelumnya, pilih **Transkripsikan dengan izin** hanya setelah peserta menyetujui pemrosesan baru. Audio lama tidak diantrekan saat migrasi. Transkrip tampil pada draf atau Arsip server lokal. Hasil berupa draf dengan rentang waktu dan pencarian. Periksa ulang terhadap audio asli.
 - Gunakan Ctrl+C untuk menutup API dengan benar. Bila API terhenti paksa dan PostgreSQL pilot masih berjalan, pastikan tidak ada API aktif, lalu periksa `pg_ctl -D "$HOME/.neoma-local-pilot/postgres" status`. Hanya untuk cluster pilot yang tertinggal, jalankan `pg_ctl -D "$HOME/.neoma-local-pilot/postgres" -m fast -w stop` sebelum memulai ulang.
 
@@ -56,13 +144,13 @@ Buka [perekam](http://127.0.0.1:3011/app/record). Gunakan alamat tersebut persis
 
 - **Sesi.** Satu akun per direktori pengguna OS. GET /api/v1/me menggunakan HTTP Basic hanya sebagai bootstrap loopback, lalu token EdDSA 15 menit di memori untuk operasi ruang kerja. Maksimal lima percobaan masuk per menit. Restart API membatalkan token. Tidak ada pemulihan sandi atau refresh token otomatis. Keluar menghapus draf browser setelah konfirmasi, token lama kedaluwarsa di server.
 - **Rekaman.** Tetap di halaman aktif. Rekaman berakhir saat sesi habis. Setelah gangguan, masuk kembali untuk mengekspor bagian yang sempat tersimpan. Fragmen belum tentu dapat diputar. Draf Dexie tidak terenkripsi di perangkat. Ekspor cadangan sebelum keluar. Cache Storage hanya berisi halaman offline generik. Masuk dan pemulihan setelah reload membutuhkan koneksi kembali.
-- **Unggah.** MP3, M4A, WAV, WebM, OGG hingga 100 MiB dan 120 menit, jika metadata terbaca oleh browser. Pilihan berkas masuk ke IndexedDB dahulu. Hanya tombol unggah yang memulai transfer. Setelah permintaan pengguna, saat terputus, tetap di halaman untuk mencoba kembali saat online atau tekan lanjut unggahan. Server mencocokkan offset dan ukuran lalu mendekode satu aliran audio via PyAV/FFmpeg dengan batas waktu 45 detik. Berkas panjang dapat ditolak saat batas waktu tercapai. Salinan lokal tetap tersedia.
-- **Penyimpanan.** Folder pengguna `~/.neoma-local-pilot` menyimpan verifier sandi dan direktori ruang kerja. Persetujuan, metadata, audio lengkap maupun sebagian dan hasil verifikasi disimpan sampai dihapus pemilik. Transkrip, metadata model dan pekerjaan tersimpan di PostgreSQL lokal. Tidak ada pembersihan otomatis, penghapusan server dari UI, atau bucket cloud. Catatan serta sumbernya disimpan di PostgreSQL. Gemini nonaktif secara bawaan. Hapus lokal hanya memengaruhi browser. Untuk penarikan izin, hentikan pilot dan minta pemilik perangkat menghapus salinan terkait termasuk ekspor. Jangan gunakan di perangkat bersama.
+- **Unggah.** MP3, M4A, WAV, WebM, OGG hingga 100 MiB dan 120 menit, jika metadata terbaca oleh browser. Pilihan berkas masuk ke IndexedDB dahulu. Untuk impor berkas, pilih tombol unggah. Rekaman mikrofon baru tersinkron otomatis. Setelah permintaan pengguna, saat terputus, tetap di halaman untuk mencoba kembali saat online atau tekan lanjut unggahan. Server mencocokkan offset dan ukuran lalu mendekode satu aliran audio via PyAV/FFmpeg dengan batas waktu 45 detik. Berkas panjang dapat ditolak saat batas waktu tercapai. Salinan lokal tetap tersedia.
+- **Penyimpanan.** Folder pengguna `~/.neoma-local-pilot` menyimpan verifier sandi dan direktori ruang kerja. Retensi server mengikuti pilihan saat persetujuan untuk unggahan terverifikasi. Transkrip, metadata model dan pekerjaan tersimpan di PostgreSQL lokal. Tidak ada bucket cloud. Catatan serta sumbernya disimpan di PostgreSQL. Gemini nonaktif secara bawaan. Hapus lokal hanya memengaruhi browser. Untuk penarikan izin, hentikan pemrosesan, hapus rapat di server, lalu bersihkan draf perangkat dan ekspor. Jangan gunakan di perangkat bersama.
 - **Kontrak sementara.** [FastAPI](services/pilot/main.py) memberikan sesi TUS langsung pada POST uploads dengan URL lokal terbatas dan HEAD/PATCH 1 MiB. Ini subset TUS untuk pilot. Complete menghasilkan tanda terima lokal dan menjadwalkan transkripsi sesuai versi izin. ID draf dipakai untuk idempotensi. JWT dan penyimpanan file satu akun hanya untuk pilot. Kontrak produksi tetap mengikuti API_SPECIFICATION. [Perekam](apps/web/features/capture) dan Demo terpisah. Build produksi menutup keduanya.
 
 ### Verifikasi pilot
 
-Jalankan web pilot di 3011 dengan port uji 8012 dan 55435 kosong. Dari apps/web, jalankan `node pilot-check.mjs` dengan Edge terpasang. Skrip membuat akun dan direktori sementara sendiri, perangkat mikrofon sintetis serta WAV hening dan suara sintetis Windows. Tidak ada data uji dari pengguna. Jalankan `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run build`, `node production-check.mjs pilot` dan `node production-check.mjs demo`. Dari services/pilot jalankan `uv lock --check` dan `uvx ruff check .` dan `uv run --locked python queue_check.py` (port uji 55436). Uji regresi Demo dijelaskan di bawah.
+Jalankan web pilot di 3011 dengan port uji 8012 dan 55435 kosong. Dari apps/web, jalankan `node pwa-check.mjs` untuk memeriksa manifest dan pemulihan offline, lalu `node pilot-check.mjs` dengan Edge terpasang. Skrip membuat akun dan direktori sementara sendiri, perangkat mikrofon sintetis serta WAV hening dan suara sintetis Windows. Tidak ada data uji dari pengguna. Jalankan `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd run build`, `node production-check.mjs pilot` dan `node production-check.mjs demo`. Dari services/pilot jalankan `uv lock --check` dan `uvx ruff check .` dan `uv run --locked python queue_check.py` (port uji 55436). Uji regresi Demo dijelaskan di bawah.
 
 ## Menjalankan frontend Fase 0
 
